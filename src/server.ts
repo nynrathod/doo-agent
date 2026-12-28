@@ -305,11 +305,12 @@ Initial retrieved documentation for the user's latest message:
   }
 }
 
-async function embedForQuery(env: Env, text: string): Promise<number[]> {
+async function embedForQueries(env: Env, texts: string[]): Promise<number[][]> {
   const result = (await env.AI.run('@cf/baai/bge-base-en-v1.5', {
-    text: [text],
+    text: texts,
   })) as { data: number[][] }
-  return result.data[0]
+
+  return result.data
 }
 
 export default {
@@ -413,47 +414,103 @@ export default {
         },
       ]
 
-      const results = []
-      let passed = 0
-      for (const testCase of CASES) {
-        const seed = await embedForQuery(env, testCase.query)
-        const matches = await env.VECTORIZE.query(seed, {
-          topK: 3,
-          returnMetadata: true,
-        })
-        const context = (matches.matches ?? [])
-          .map((m) => String(m.metadata?.text ?? ''))
-          .join('\n\n')
+      const concurrency = Number(env.EVAL_CONCURRENCY)
 
-        const answer = (await env.AI.run('@cf/zai-org/glm-4.7-flash', {
-          messages: [
-            {
-              role: 'system',
-              content: `You are the assistant for the Doo programming language. Answer from the documentation below. If not covered, say so. Never invent syntax.\n\n${context}`,
-            },
-            { role: 'user', content: testCase.query },
-          ],
-        })) as {
-          response?: string
-          choices?: { message?: { content?: string } }[]
-        }
-
-        const text = answer.response ?? answer.choices?.[0]?.message?.content ?? ''
-
-        const includeOk = (testCase.mustInclude ?? []).every((k) =>
-          text.toLowerCase().includes(k.toLowerCase())
-        )
-        const excludeOk = (testCase.mustNotInclude ?? []).every((k) => !text.includes(k))
-        const ok = includeOk && excludeOk && text.length > 20
-        console.log(`[eval] ${testCase.id}: ${ok ? 'PASS' : 'FAIL'}`)
-        console.log(`[eval] ${testCase.id}: ${ok ? 'PASS' : 'FAIL'} (${text.length} chars)`)
-        if (ok) passed++
-        results.push({
-          id: testCase.id,
-          pass: ok,
-          excerpt: text.slice(0, 120),
+      if (!Number.isInteger(concurrency) || concurrency < 1) {
+        return new Response(JSON.stringify({ error: 'Invalid EVAL_CONCURRENCY configuration' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
         })
       }
+
+      // Generate all embeddings in one AI request.
+      const embeddings = await embedForQueries(
+        env,
+        CASES.map((testCase) => testCase.query)
+      )
+
+      if (embeddings.length !== CASES.length) {
+        throw new Error('Embedding count does not match evaluation count')
+      }
+
+      type EvalResult = {
+        id: string
+        pass: boolean
+        excerpt: string
+      }
+
+      const results: EvalResult[] = new Array(CASES.length)
+      let nextIndex = 0
+
+      // Each worker evaluates cases independently.
+      async function evaluateWorker() {
+        while (true) {
+          const index = nextIndex++
+
+          if (index >= CASES.length) return
+
+          const testCase = CASES[index]
+
+          try {
+            const matches = await env.VECTORIZE.query(embeddings[index], {
+              topK: 3,
+              returnMetadata: true,
+            })
+
+            const context = (matches.matches ?? [])
+              .map((m) => String(m.metadata?.text ?? ''))
+              .join('\n\n')
+
+            const answer = (await env.AI.run('@cf/zai-org/glm-4.7-flash', {
+              messages: [
+                {
+                  role: 'system',
+                  content: `You are the assistant for the Doo programming language. Answer from the documentation below. If not covered, say so. Never invent syntax.\n\n${context}`,
+                },
+                { role: 'user', content: testCase.query },
+              ],
+            })) as {
+              response?: string
+              choices?: { message?: { content?: string } }[]
+            }
+
+            const answerText = answer.response ?? answer.choices?.[0]?.message?.content ?? ''
+
+            const includeOk = (testCase.mustInclude ?? []).every((keyword) =>
+              answerText.toLowerCase().includes(keyword.toLowerCase())
+            )
+
+            const excludeOk = (testCase.mustNotInclude ?? []).every(
+              (keyword) => !answerText.includes(keyword)
+            )
+
+            const ok = includeOk && excludeOk && answerText.length > 20
+
+            results[index] = {
+              id: testCase.id,
+              pass: ok,
+              excerpt: answerText.slice(0, 120),
+            }
+
+            console.log(`[eval] ${testCase.id}: ${ok ? 'PASS' : 'FAIL'}`)
+          } catch (error) {
+            console.error(`[eval] ${testCase.id} failed:`, error)
+
+            results[index] = {
+              id: testCase.id,
+              pass: false,
+              excerpt: String(error).slice(0, 120),
+            }
+          }
+        }
+      }
+
+      // Run a configurable number of workers concurrently.
+      const workerCount = Math.min(concurrency, CASES.length)
+
+      await Promise.all(Array.from({ length: workerCount }, () => evaluateWorker()))
+
+      const passed = results.filter((result) => result.pass).length
 
       return new Response(
         JSON.stringify(
