@@ -1,8 +1,22 @@
-@import "tailwindcss";
-@import "@cloudflare/kumo/styles/tailwind";
+/* Tailwind ignores node_modules by default, so we source Kumo and Streamdown for class extraction. */
 @source "../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/code/dist/*.js";
+@import "tailwindcss";
+@import "@cloudflare/kumo/styles/tailwind";
+
+/*
+ * Token aliases.
+ *
+ * Kumo does not ship `accent` or `ring` color tokens, so utilities such as
+ * `ring-kumo-accent` / `ring-kumo-ring` silently resolve to nothing. Alias
+ * them to real Kumo tokens so every accent + focus utility works in both
+ * light and dark mode — no hardcoded palette values anywhere.
+ */
+@theme {
+  --color-kumo-accent: var(--color-kumo-brand);
+  --color-kumo-ring: var(--color-kumo-focus);
+}
 
 html,
 body,
@@ -10,4 +24,364 @@ body,
   width: 100%;
   height: 100%;
   margin: 0;
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Base polish
+   ──────────────────────────────────────────────────────────────────────── */
+
+::selection {
+  background: color-mix(in oklab, var(--color-kumo-brand) 24%, transparent);
+}
+
+/* Slim, unobtrusive scrollbars that follow the active theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--text-color-kumo-inactive) 45%, transparent) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--text-color-kumo-inactive) 38%, transparent);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--text-color-kumo-inactive) 65%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* <details> used for tool IO + reasoning cards: hide native markers */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Subtle brand glow behind the whole app */
+.app-glow {
+  background: radial-gradient(
+    1100px 420px at 50% -8%,
+    color-mix(in oklab, var(--color-kumo-brand) 7%, transparent),
+    transparent 70%
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Motion
+   ──────────────────────────────────────────────────────────────────────── */
+
+@keyframes doo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-rise {
+  animation: doo-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes doo-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-pop {
+  animation: doo-pop 0.18s ease-out both;
+  transform-origin: top right;
+}
+
+/* Pulsing halo for the connection dot */
+@keyframes doo-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  75%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.status-dot {
+  position: relative;
+}
+.status-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: doo-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Shimmering "thinking…" label while the model reasons */
+@keyframes doo-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.thinking-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--text-color-kumo-inactive) 0%,
+    var(--text-color-kumo-default) 50%,
+    var(--text-color-kumo-inactive) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: doo-shimmer 1.6s linear infinite;
+}
+
+/* Indeterminate scan line for running tool cards */
+@keyframes doo-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.tool-running {
+  position: relative;
+}
+.tool-running::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-kumo-brand), transparent);
+  animation: doo-scan 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-pop,
+  .thinking-shimmer,
+  .tool-running::before {
+    animation: none;
+  }
+  .status-dot::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Brand marks & emphasis controls
+   ──────────────────────────────────────────────────────────────────────── */
+
+/* Gradient identity mark used for the logo, avatars and the hero */
+.logo-mark {
+  color: var(--color-white, #fff);
+  background: linear-gradient(
+    140deg,
+    color-mix(in oklab, var(--color-kumo-brand), white 24%) 0%,
+    var(--color-kumo-brand) 52%,
+    color-mix(in oklab, var(--color-kumo-brand), black 16%) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 28%, transparent),
+    0 1px 3px color-mix(in oklab, var(--color-kumo-brand) 35%, transparent);
+}
+
+/* Gradient headline treatment */
+.text-gradient-brand {
+  background: linear-gradient(
+    150deg,
+    color-mix(in oklab, var(--color-kumo-brand), white 30%) 0%,
+    var(--color-kumo-brand) 45%,
+    color-mix(in oklab, var(--color-kumo-brand), black 14%) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* High-emphasis send button, matching Kumo's primary button recipe */
+.btn-emphasis {
+  color: var(--color-white, #fff);
+  background: linear-gradient(
+    160deg,
+    color-mix(in oklab, var(--color-kumo-brand), white 22%),
+    var(--color-kumo-brand)
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 30%, transparent),
+    0 1px 3px color-mix(in oklab, var(--color-kumo-brand) 45%, transparent);
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.btn-emphasis:hover:not(:disabled) {
+  filter: brightness(1.07);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 30%, transparent),
+    0 2px 8px color-mix(in oklab, var(--color-kumo-brand) 55%, transparent);
+}
+.btn-emphasis:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.btn-emphasis:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+/* Composer focus treatment: soft brand halo instead of a hard ring */
+.composer {
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.composer:focus-within {
+  border-color: color-mix(in oklab, var(--color-kumo-brand) 55%, var(--color-kumo-line));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-kumo-brand) 13%, transparent);
+}
+
+/* Keyboard hint chips */
+kbd {
+  display: inline-block;
+  border-radius: 0.25rem;
+  border: 1px solid var(--color-kumo-line);
+  background: var(--color-kumo-base);
+  padding: 0 0.3rem;
+  font-family: inherit;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-color-kumo-subtle);
+}
+
+/*
+ * Keep toast notifications clear of the composer.
+ *
+ * Kumo's Toasty viewport is pinned to the bottom inline end, which makes
+ * sticky toasts (e.g. scheduled-task notifications) cover the send button
+ * and, on small screens, the whole composer. Lift the viewport above the
+ * composer instead. Targets the viewport's class combination; if Kumo ever
+ * changes those internals this rule simply stops matching and toasts fall
+ * back to their default position.
+ */
+.fixed.top-auto.end-4.bottom-4 {
+  bottom: 8.25rem;
+}
+@media (min-width: 640px) {
+  .fixed.top-auto.end-4.bottom-4 {
+    bottom: 8.5rem;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   Streamdown theme bridge — maps shadcn-style tokens to Kumo semantics
+   ──────────────────────────────────────────────────────────────────────── */
+
+.sd-theme {
+  --color-primary: var(--color-kumo-link);
+  --color-primary-foreground: var(--color-white, #fff);
+  --color-foreground: var(--text-color-kumo-default);
+  --color-background: var(--color-kumo-base);
+  --color-muted: var(--color-kumo-tint);
+  --color-muted-foreground: var(--text-color-kumo-subtle);
+  --color-border: var(--color-kumo-line);
+  overflow-wrap: break-word;
+  word-break: break-word;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+.sd-theme .rounded-xl:has(pre) {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0.5rem 0;
+  background: none;
+}
+.sd-theme .rounded-xl:has(pre) > :not(:has(pre)):not(pre) {
+  display: none !important;
+}
+.sd-theme pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  background: var(--color-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  margin: 0;
+}
+.sd-theme pre code {
+  all: unset;
+  font: inherit;
+  /* `all: unset` also wipes Streamdown's line-number counter — restore it,
+     otherwise every line renders as "1" */
+  counter-reset: line;
+}
+
+/* Inline code pill */
+.sd-theme :not(pre) > code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.855em;
+  background: var(--color-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  padding: 0.08em 0.38em;
+}
+
+/* Tables */
+.sd-theme table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  margin: 0.5rem 0;
+}
+.sd-theme th,
+.sd-theme td {
+  border: 1px solid var(--color-border);
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+}
+.sd-theme th {
+  background: var(--color-muted);
+  font-weight: 600;
+}
+
+/* Blockquotes */
+.sd-theme blockquote {
+  border-left: 3px solid color-mix(in oklab, var(--color-kumo-brand) 45%, transparent);
+  padding-left: 0.875rem;
+  margin: 0.5rem 0;
+  color: var(--color-muted-foreground);
+}
+
+/* Horizontal rules */
+.sd-theme hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 1rem 0;
 }
