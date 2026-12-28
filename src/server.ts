@@ -322,7 +322,11 @@ export default {
       return new Response('queued')
     }
 
-    if (url.pathname === '/api/run-evals' && request.method === 'POST') {
+    if (url.pathname === '/api/run-evals') {
+      if (request.method !== 'POST') {
+        return new Response('Method Not Allowed. Use POST.', { status: 405 })
+      }
+
       const auth = request.headers.get('x-eval-token')
       if (auth !== env.EVAL_TOKEN) {
         return new Response('Unauthorized', { status: 401 })
@@ -466,7 +470,13 @@ export default {
       )
     }
 
-    return (await routeAgentRequest(request, env)) || new Response('Not found', { status: 404 })
+    const agentResponse = await routeAgentRequest(request, env)
+
+    if (agentResponse) {
+      return agentResponse
+    }
+
+    return env.ASSETS.fetch(request)
   },
 
   async queue(batch: MessageBatch, env: Env) {
