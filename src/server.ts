@@ -322,7 +322,7 @@ export default {
       return new Response('queued')
     }
 
-    if (url.pathname === '/agents/run-evals' && request.method === 'POST') {
+    if (url.pathname === '/api/run-evals' && request.method === 'POST') {
       const auth = request.headers.get('x-eval-token')
       if (auth !== env.EVAL_TOKEN) {
         return new Response('Unauthorized', { status: 401 })
