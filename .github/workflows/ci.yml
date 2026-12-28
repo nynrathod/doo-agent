@@ -20,8 +20,7 @@ jobs:
       - run: npm run check
 
   deploy-and-eval:
-    needs: check
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,7 +30,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - name: Deploy
-        run: npx wrangler deploy
+        run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Run evals
