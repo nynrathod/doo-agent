@@ -3,11 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Doo Agent</title>
+
+    <title>Doo Agent — AI Assistant for the Doo Language</title>
+
+    <meta
+      name="description"
+      content="An experimental AI assistant for the Doo programming language. Get documentation-grounded answers about syntax, types, FFI, and web development, with code examples."
+    />
+
+    <!-- Open Graph / WhatsApp / Facebook / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Doo Agent" />
+    <meta property="og:title" content="Doo Agent — AI Assistant for the Doo Language" />
+    <meta
+      property="og:description"
+      content="Explore Doo Agent, an AI assistant that answers questions about the Doo programming language using official documentation and practical code examples."
+    />
+    <meta property="og:url" content="https://doo-agent.nynrathod.workers.dev/" />
+    <meta property="og:image" content="https://doo-agent.nynrathod.workers.dev/share-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Doo Agent — AI assistant for the Doo programming language"
+    />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Doo Agent — AI Assistant for the Doo Language" />
+    <meta
+      name="twitter:description"
+      content="An AI assistant for the Doo programming language, with documentation-grounded answers and code examples."
+    />
+    <meta
+      name="twitter:image"
+      content="https://doo-agent.nynrathod.workers.dev/share-preview.png"
+    />
+
+    <!-- Favicon -->
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23333bff'/%3E%3Cpath d='M14 18h8v28h-8z' fill='white'/%3E%3Cpath d='M30 18h6l14 14-14 14h-6l14-14z' fill='white' fill-opacity='0.85'/%3E%3C/svg%3E"
     />
+
+    <!-- Preserve saved theme before React loads -->
     <script>
       ;(() => {
         const mode = localStorage.getItem('theme') || 'light'
@@ -16,6 +55,7 @@
       })()
     </script>
   </head>
+
   <body>
     <div id="root"></div>
     <script type="module" src="/src/client.tsx"></script>
